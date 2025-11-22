@@ -1,0 +1,246 @@
+import os
+import random
+import time
+
+def clear():
+    os.system('cls' if os.name == 'nt' else 'clear')
+
+class Team:
+    def __init__(self, name):
+        self.name = name
+        self.score = 0
+
+def display_board(revealed, answers, multiplier, round_points, strikes, current_team):
+    clear()
+    print("==================================")
+    print("         FAMILY FEUD")
+    print("==================================\n")
+    print(f"Round points: {round_points}   |   Strikes: {'X' * strikes}\n")
+    if current_team:
+        print(f"Control: {current_team}\n")
+    for i in range(len(answers)):
+        if revealed[i]:
+            print(f"{i+1:2}. {answers[i]['text'].upper():20} {answers[i]['points'] * multiplier:3}")
+        else:
+            print(f"{i+1:2}. {'__________':20} ___")
+    print("\n==================================\n")
+
+def play_face_off(q, team1, team2):
+    clear()
+    print(f"QUESTION: {q['question'].upper()}\n")
+    print(f"There are {len(q['answers'])} answers on the board.\n")
+    input("Both players at the podium — press Enter when ready...")
+    
+    buzzer = input("Who buzzed first? (1 for Team 1, 2 for Team 2): ").strip()
+    while buzzer not in ['1', '2']:
+        buzzer = input("Enter 1 or 2: ").strip()
+    buzzer = int(buzzer)
+    
+    first_team = team1 if buzzer == 1 else team2
+    second_team = team2 if buzzer == 1 else team1
+    
+    print(f"\n{first_team.name} buzzed first!")
+    answer = input(f"{first_team.name}'s answer: ").strip()
+    
+    answers_lower = [a['text'].lower() for a in q['answers']]
+    points = [a['points'] for a in q['answers']]
+    
+    first_rank = None
+    if answer.lower() in answers_lower:
+        first_rank = answers_lower.index(answer.lower())
+        print(f"\nSURVEY SAYS... #{first_rank + 1} — {points[first_rank]} people said {q['answers'][first_rank]['text'].upper()}!")
+        if first_rank == 0:
+            input("\nTOP ANSWER! Control to " + first_team.name + " — press Enter...")
+            return first_team
+    else:
+        print("\nNot up there!")
+    
+    # Second player gets a shot if first wasn't #1
+    answer = input(f"\n{second_team.name}'s answer: ").strip()
+    if answer.lower() in answers_lower:
+        second_rank = answers_lower.index(answer.lower())
+        print(f"\nSURVEY SAYS... #{second_rank + 1} — {points[second_rank]} people said {q['answers'][second_rank]['text'].upper()}!")
+        if first_rank is None or second_rank < first_rank:
+            input("\nHigher answer! Control to " + second_team.name + " — press Enter...")
+            return second_team
+    
+    # Default to first buzzer's team
+    input(f"\nControl goes to {first_team.name} — press Enter...")
+    return first_team
+
+def fast_money(winning_team):
+    clear()
+    print(f"FAST MONEY FOR {winning_team.name.upper()}!\n")
+    input("Player 1 ready? Press Enter to start 20-second timer...")
+    
+    fm_questions = [
+        {"question": "Name something you squeeze.", "answers": [{"text": "Orange", "points": 34}, {"text": "Lemon", "points": 24}, {"text": "Toothpaste", "points": 18}, {"text": "Ketchup", "points": 12}, {"text": "Sponge", "points": 7}]},
+        {"question": "Name a famous cartoon dog.", "answers": [{"text": "Snoopy", "points": 38}, {"text": "Scooby-Doo", "points": 28}, {"text": "Pluto", "points": 15}, {"text": "Goofy", "points": 9}, {"text": "Brian", "points": 5}]},
+        {"question": "Name a job that starts with 'Doctor'.", "answers": [{"text": "Doctor", "points": 72}, {"text": "Doctor of Medicine", "points": 10}, {"text": "Dentist", "points": 8}, {"text": "Veterinarian", "points": 5}, {"text": "Professor", "points": 3}]},
+        {"question": "How many hours of sleep do adults need?", "answers": [{"text": "8", "points": 65}, {"text": "7", "points": 20}, {"text": "6", "points": 8}, {"text": "9", "points": 4}, {"text": "10", "points": 2}]},
+        {"question": "Name something you do on a first date.", "answers": [{"text": "Dinner/Movie", "points": 45}, {"text": "Kiss", "points": 25}, {"text": "Talk", "points": 15}, {"text": "Hold hands", "points": 8}, {"text": "Nervous", "points": 5}]}
+    ]
+    
+    # Player 1
+    start = time.time()
+    p1_answers = []
+    for i in range(5):
+        remaining = max(0, 20 - (time.time() - start))
+        if remaining == 0:
+            print("TIME'S UP!")
+            break
+        ans = input(f"{i+1}. {fm_questions[i]['question']} ({remaining:.1f}s left): ").strip()
+        p1_answers.append(ans.lower())
+    while len(p1_answers) < 5:
+        p1_answers.append("")
+    
+    input("\nPlayer 2 — NO REPEATS! Press Enter for 25-second timer...")
+    start = time.time()
+    p2_answers = []
+    for i in range(5):
+        remaining = max(0, 25 - (time.time() - start))
+        if remaining == 0:
+            print("TIME'S UP!")
+            break
+        ans = input(f"{i+1}. {fm_questions[i]['question']} ({remaining:.1f}s left): ").strip().lower()
+        while ans == p1_answers[i] and (time.time() - start) < 25:
+            print("BUZZ! Can't repeat — give another!")
+            ans = input().strip().lower()
+        p2_answers.append(ans)
+    while len(p2_answers) < 5:
+        p2_answers.append("")
+    
+    # Scoring
+    clear()
+    print("FAST MONEY RESULTS\n")
+    total = 0
+    for i in range(5):
+        q = fm_questions[i]
+        p1_points = next((a['points'] for a in q['answers'] if a['text'].lower() == p1_answers[i]), 0)
+        p2_points = next((a['points'] for a in q['answers'] if a['text'].lower() == p2_answers[i]), 0)
+        total += p1_points + p2_points
+        print(f"{i+1}. {q['question']}")
+        print(f"   P1: {p1_answers[i].capitalize() or '—'} → {p1_points}")
+        print(f"   P2: {p2_answers[i].capitalize() or '—'} → {p2_points}\n")
+    print(f"TOTAL: {total} points!")
+    if total >= 200:
+        print("🎉 YOU WIN $20,000! 🎉")
+    else:
+        print("Better luck next time!")
+    input("\nGame over — press Enter to exit...")
+
+# ================== MAIN GAME ==================
+clear()
+print("Welcome to Family Feud!\n")
+team1 = Team(input("Team 1 name: ").strip() or "Family 1")
+team2 = Team(input("Team 2 name: ").strip() or "Family 2")
+
+questions = [
+    {"question": "Most famous student in the school", "answers": [{"text": "Starboy", "points": 22}, {"text": "Jesse Owusu", "points": 16}, {"text": "Don Lomo", "points": 12}, {"text": "Robski", "points": 7}, {"text": "Ella Ofori", "points": 4}, {"text": "Nakaesha", "points": 3}, {"text": "Kilobizzy (Ivan Nyarko)", "points": 3}, {"text": "Miezah", "points": 3}]},
+    {"question": "Craziest things that have happened this term.", "answers": [{"text": "Pastor Botchway’s cane moment", "points": 22}, {"text": "Lady of the week scandal", "points": 14}, {"text": "46 WASSCE students being suspended", "points": 10}, {"text": "Numerous Sexual misconducts", "points": 10}, {"text": "200+ students going home because of the flu", "points": 5}, {"text": "GCIHS Memes Instagram", "points": 4}, {"text": "Lashing of the Year 10 Boys", "points": 3}]},
+    {"question": "Name a Pastor Botchway thing that makes students panic.", "answers": [{"text": "I will cane you", "points": 18}, {"text": "Go back", "points": 12}, {"text": "STOP!!!!!!", "points": 9}, {"text": "I will lash you", "points": 6}, {"text": "Foolish boy", "points": 7}, {"text": "Instead of u to be singing u are sleeping STAND UP", "points": 1}, {"text": "please i don’t know", "points": 1}]},
+    {"question": "Name something a student definitely does not want to find in their school lunch.", "answers": [{"text": "Maggots", "points": 34}, {"text": "A strand of hair", "points": 9}, {"text": "House flies", "points": 10}, {"text": "A tooth", "points": 7}, {"text": "Uncooked food", "points": 3}, {"text": "Stones", "points": 3}]},
+    {"question": "Name something a student might want to hide in their locker.", "answers": [{"text": "Provisions", "points": 45}, {"text": "Chromebook", "points": 6}, {"text": "Perfume", "points": 5}, {"text": "Mifi", "points": 4}, {"text": "Calculator", "points": 2}, {"text": "Money", "points": 1}, {"text": "Phones", "points": 1}]},
+    {"question": "Name something you hear in the dorm after lights out in the boys dorm", "answers": [{"text": "CEO dey dorm", "points": 17}, {"text": "Housemasters Keys", "points": 15}, {"text": "Starboy shouting its light out", "points": 14}, {"text": "Tumi and Kobby", "points": 9}, {"text": "Countdown", "points": 6}, {"text": "Glass breaking", "points": 4}]},
+    {"question": "Name something a student might pretend isn’t theirs if it falls on the classroom floor.", "answers": [{"text": "Shankroll", "points": 43}, {"text": "Sanitary Pad", "points": 12}, {"text": "Cutlery", "points": 5}, {"text": "Rubbish", "points": 4}, {"text": "A metal bottle", "points": 3}, {"text": "Provisions", "points": 2}]},
+    {"question": "Name something a student might try to hide from their parents if they came to visit school.", "answers": [{"text": "Their Progressives Scores", "points": 29}, {"text": "Mr Eshun", "points": 17}, {"text": "Their Teachers", "points": 15}, {"text": "Their discoloured teeth", "points": 2}, {"text": "House Staff", "points": 1}, {"text": "Their classmates", "points": 1}]},
+    {"question": "Name a teacher students are lowkey afraid of", "answers": [{"text": "Pastor Botchway", "points": 28}, {"text": "Mr Eshun", "points": 13}, {"text": "Mr Setsofia", "points": 6}, {"text": "Mrs Cornelia", "points": 6}, {"text": "Miss Ivy", "points": 5}, {"text": "Ms Christiana", "points": 5}, {"text": "Mr Kumador", "points": 2}, {"text": "Mr Ato", "points": 2}]},
+    {"question": "Best teacher’s nicknames", "answers": [{"text": "Abodie", "points": 27}, {"text": "Poison Ivy", "points": 11}, {"text": "Bobbbb", "points": 9}, {"text": "D² 144", "points": 4}, {"text": "Lolo", "points": 4}, {"text": "JB", "points": 3}, {"text": "Bykomas", "points": 2}, {"text": "Setsos", "points": 2}, {"text": "Don Sammy", "points": 1}]},
+    {"question": "Name a popular snack students take in school", "answers": [{"text": "Cocoa", "points": 28}, {"text": "Sausage roll", "points": 22}, {"text": "Bread", "points": 13}, {"text": "Plantain chips", "points": 6}, {"text": "Grapes", "points": 3}, {"text": "Tangerine", "points": 1}]},
+    {"question": "Name something that distracts students during lessons.", "answers": [{"text": "Chromebook", "points": 28}, {"text": "Sleep", "points": 17}, {"text": "Random Inspections", "points": 4}, {"text": "The pantry smell", "points": 2}, {"text": "Significant other", "points": 2}, {"text": "The teacher’s hair", "points": 2}, {"text": "Mr Eshun", "points": 1}]},
+    {"question": "Name something teachers say all the time.", "answers": [{"text": "When I was your age", "points": 27}, {"text": "You people have it easy oo", "points": 16}, {"text": "My work is 30% yours is 70%", "points": 13}, {"text": "Chromebook commands", "points": 5}, {"text": "Please I don’t know", "points": 1}, {"text": "I’ll be done soon", "points": 1}, {"text": "You people must learn", "points": 1}, {"text": "You guys need to take your studies serious", "points": 1}, {"text": "If you cannot do the Science stop", "points": 1}, {"text": "Your progressive will be this week", "points": 1}, {"text": "CYRIL STOP FOOLING", "points": 1}, {"text": "U r writing progressive this week", "points": 1}]},
+    {"question": "Name something students whisper about in class", "answers": [{"text": "The teachers’ dressing", "points": 33}, {"text": "Pending DC cases", "points": 27}, {"text": "Unidentified smell", "points": 10}]},
+    {"question": "Name a situation where students wish they could rewind time", "answers": [{"text": "Tripping and falling in front of a crowd", "points": 32}, {"text": "After being caught on camera for doing something wrong", "points": 31}, {"text": "Dropping their food/snack", "points": 3}]},
+    {"question": "Name something that causes chaos in the school", "answers": [{"text": "Inspections", "points": 41}, {"text": "Power cuts", "points": 15}, {"text": "No water in school", "points": 13}, {"text": "Disagreements", "points": 5}]},
+    {"question": "Name something you might find in a student’s tote bag.", "answers": [{"text": "Lipgloss and oil", "points": 45}, {"text": "Money", "points": 9}, {"text": "Shankroll", "points": 7}, {"text": "Chromebook", "points": 6}, {"text": "Pad", "points": 4}, {"text": "Perfume", "points": 2}]},
+    {"question": "Name a reason someone would get called to the principal’s office.", "answers": [{"text": "Sexual Misconduct", "points": 38}, {"text": "Disrespecting a teacher", "points": 19}, {"text": "Hair", "points": 4}]},
+    {"question": "Name something people say to act like they’re not offended, but they are.", "answers": [{"text": "You it is fine dont worry about it", "points": 26}, {"text": "Echill", "points": 25}, {"text": "I have not vex ooo", "points": 10}]},
+    {"question": "Name something that instantly embarrasses a student.", "answers": [{"text": "Getting sacked from special diet line", "points": 27}, {"text": "Getting called to go for notebooks from stage or clothes", "points": 17}, {"text": "When pastor Botchway tells you to go back", "points": 14}, {"text": "Dirtiest locker or bed", "points": 7}, {"text": "Dropping plates or cutlery", "points": 4}, {"text": "When they are losing an argument", "points": 2}, {"text": "Disciplinary committee", "points": 1}]},
+    {"question": "Best ways which students sack teachers from the classroom", "answers": [{"text": "Sir please it’s time", "points": 38}, {"text": "When does the period end?", "points": 17}, {"text": "Sleeping", "points": 3}, {"text": "Who said the period is over", "points": 3}, {"text": "Leaving the Classroom", "points": 1}, {"text": "Alarm", "points": 1}]},
+    {"question": "Name the most stolen thing in the dorms", "answers": [{"text": "Water", "points": 22}, {"text": "Socks", "points": 15}, {"text": "Bucket", "points": 14}, {"text": "Iron", "points": 7}, {"text": "Sponge", "points": 3}, {"text": "Undergarments", "points": 1}]},
+    {"question": "Name something people do during visiting", "answers": [{"text": "Jumping from parents to parent", "points": 31}, {"text": "Flexing their phones", "points": 22}, {"text": "Meeting their significant other’s parents", "points": 8}, {"text": "Flexing family members", "points": 3}, {"text": "People cooking Budak", "points": 1}]},
+    {"question": "Name something that disappears in school faster than anything else.", "answers": [{"text": "Water", "points": 18}, {"text": "Peoples innocence", "points": 17}, {"text": "Earpiece", "points": 10}, {"text": "Money", "points": 6}, {"text": "Cocoa", "points": 4}, {"text": "Sausage roll", "points": 3}, {"text": "Yoghurt", "points": 3}, {"text": "Provisions", "points": 1}, {"text": "No water flowing", "points": 12}, {"text": "Mr. Eshun coming on stage", "points": 11}, {"text": "Hausa koko", "points": 10}, {"text": "Getting locked inside the dorm", "points": 10}, {"text": "Bad bread", "points": 10}, {"text": "Mr. Blemano’s morning announcement", "points": 8}, {"text": "Skirt inspection", "points": 3}]},
+    {"question": "What is the craziest Christian High myth", "answers": [{"text": "When you mention someone's name they appear", "points": 34}, {"text": "The Three-breasted woman", "points": 27}, {"text": "Demon in Dorm 3 (boys)", "points": 2}, {"text": "Dispenser water gives typhoid", "points": 1}, {"text": "Snakes in dorm", "points": 1}, {"text": "MPT teasing", "points": 1}, {"text": "School sacked teachers because students failed", "points": 1}, {"text": "Christian High is a good school", "points": 1}]},
+    {"question": "Name something a teacher does that instantly annoys students.", "answers": [{"text": "Surprise tests / progressives", "points": 23}, {"text": "Jon jokes / dry jokes", "points": 18}, {"text": "Testing what we haven't learnt", "points": 10}, {"text": "Blaming us for things we didn’t do", "points": 10}, {"text": "Mentioning marks out loud", "points": 9}, {"text": "Coming to class too early", "points": 8}]},
+    {"question": "Name something students brag about that no one asked for.", "answers": [{"text": "Trips they have taken", "points": 24}, {"text": "Going out of school for events (sports & others)", "points": 14}, {"text": "Parents' cars", "points": 8}, {"text": "Their sneakers", "points": 8}, {"text": "How much their Chromebook is / price of gadgets", "points": 6}, {"text": "They were first in class / academic flex", "points": 6}, {"text": "Amount of food they have eaten", "points": 6}, {"text": "Their house (hostel/block)", "points": 1}]},
+    {"question": "Name something people panic about when someone shouts “inspection!", "answers": [{"text": "The illegals in their locker", "points": 43}, {"text": "The state of their lockers (cleanliness/neatness)", "points": 11}, {"text": "Have I written all my devotion notes", "points": 8}, {"text": "What was today's quiet time", "points": 7}, {"text": "The state of their beds", "points": 2}, {"text": "What is the Apostles’ Creed", "points": 1}]},
+    {"question": "Name something that spreads fast in school besides gossip.", "answers": [{"text": "DC cases", "points": 31}, {"text": "When there's yogurt at the tuck shop", "points": 14}, {"text": "When there are inspections", "points": 10}, {"text": "Dorm issues", "points": 6}, {"text": "The flu", "points": 4}, {"text": "When there is a fight going on", "points": 3}, {"text": "When Pastor Botchway is in school", "points": 3}, {"text": "The pantry serving new food", "points": 1}]},
+    {"question": "Name something C-high students pretend to like but actually hate.", "answers": [{"text": "Prefects", "points": 25}, {"text": "Sunday Church Service & Devotion", "points": 17}, {"text": "Vespers", "points": 9}, {"text": "Some teachers", "points": 7}, {"text": "Classmates", "points": 6}, {"text": "Quiet time", "points": 3}, {"text": "Hausa koko", "points": 2}]},
+    {"question": "Name something students do or say when trying to avoid chores.", "answers": [{"text": "I have a medical report", "points": 29}, {"text": "Let me drop this and come back", "points": 20}, {"text": "I have been sent", "points": 10}, {"text": "I don't know how to do it", "points": 3}, {"text": "My mother said I should not work", "points": 1}, {"text": "I need to visit the washroom", "points": 1}]},
+    {"question": "Name something people do to impress others", "answers": [{"text": "Wear snatched Teedees", "points": 29}, {"text": "Not taking cocoa", "points": 20}, {"text": "Toasting the opposite gender in public", "points": 10}, {"text": "Buying 60 cedis grapes", "points": 1}, {"text": "Walk slowly", "points": 1}, {"text": "Oiling their body", "points": 1}, {"text": "Using perfumes", "points": 1}]},
+    {"question": "If all the year groups fought, which one would win easily", "answers": [{"text": "Year 12 WASSCE", "points": 40}, {"text": "Year 12 & 13 Cambridge", "points": 10}, {"text": "Year 11 Cambridge", "points": 10}, {"text": "Year 10 Cambridge", "points": 3}, {"text": "Year 11 WASSCE", "points": 1}]},
+    {"question": "If you wake up during surgery, what would you hate to see your surgeon holding", "answers": [{"text": "A part of my body", "points": 38}, {"text": "Sharwarma", "points": 13}, {"text": "Their phone", "points": 8}, {"text": "Knife", "points": 5}, {"text": "Gun", "points": 2}]},
+    {"question": "What gives you the ick", "answers": [{"text": "Someone who smells", "points": 20}, {"text": "Girls That speak pidgin", "points": 19}, {"text": "A guy that feels themselves too much", "points": 16}, {"text": "Girls with attitudes", "points": 7}, {"text": "Giving side-eye like they’re the CEO of Judging People", "points": 2}, {"text": "Thirst traps", "points": 1}]}
+]
+
+round_num = 1
+while team1.score < 300 and team2.score < 300:
+    multiplier = 1 if round_num <= 2 else 2 if round_num == 3 else 3
+    q = random.choice(questions)
+    
+    clear()
+    print(f"ROUND {round_num} — x{multiplier} POINTS")
+    print(f"{team1.name}: {team1.score}   |   {team2.name}: {team2.score}\n")
+    
+    control_team = play_face_off(q, team1, team2)
+    
+    revealed = [False] * len(q['answers'])
+    strikes = 0
+    round_points = 0
+    
+    while strikes < 3 and not all(revealed):
+        display_board(revealed, q['answers'], multiplier, round_points, strikes, control_team.name)
+        guess = input(f"{control_team.name}'s guess: ").strip()
+        
+        found = False
+        for i in range(len(q['answers'])):
+            if not revealed[i] and q['answers'][i]['text'].lower() == guess.lower():
+                revealed[i] = True
+                pts = q['answers'][i]['points'] * multiplier
+                round_points += pts
+                clear()
+                print(f"\nSURVEY SAYS... {q['answers'][i]['text'].upper()}!!!")
+                print(f"{pts} points! Total this round: {round_points}\n")
+                input("Press Enter to continue...")
+                found = True
+                break
+        
+        if not found:
+            strikes += 1
+            clear()
+            print(f"\nSTRIKE {strikes}!" + " X" * strikes + "\n")
+            input("Press Enter...")
+    
+    # Steal opportunity
+    winner_team = control_team
+    if strikes == 3:
+        steal_team = team1 if control_team is team2 else team2
+        display_board(revealed, q['answers'], multiplier, round_points, strikes, control_team.name)
+        print(f"THREE STRIKES! {steal_team.name} can STEAL the {round_points} points!\n")
+        steal_guess = input(f"{steal_team.name}'s steal answer: ").strip()
+        
+        stole = False
+        for i in range(len(q['answers'])):
+            if not revealed[i] and q['answers'][i]['text'].lower() == steal_guess.lower():
+                pts = q['answers'][i]['points'] * multiplier
+                round_points += pts
+                revealed[i] = True
+                print(f"\nTHEY GOT IT! {q['answers'][i]['text'].upper()} for {pts} points!")
+                winner_team = steal_team
+                stole = True
+                break
+        if not stole:
+            print("\nNo steal!")
+        input("\nPress Enter to reveal full board...")
+    
+    winner_team.score += round_points
+    display_board([True] * len(revealed), q['answers'], multiplier, round_points, 0, "")
+    print(f"{winner_team.name} wins the round with {round_points} points!")
+    print(f"New scores — {team1.name}: {team1.score} | {team2.name}: {team2.score}")
+    input("\nPress Enter for next round...")
+    round_num += 1
+
+winning_team = team1 if team1.score >= 300 else team2
+clear()
+print(f"{winning_team.name.upper()} WINS THE GAME with {winning_team.score} points!")
+fast_money(winning_team)
